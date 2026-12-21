@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>David Schell · Building with light</title>
+<meta name="description" content="David Schell, computational mathematics and applied physics at NJIT. Research on gate-tunable absorption in graphene microcavities, and computer-vision projects.">
+<meta property="og:title" content="David Schell · Building with light">
+<meta property="og:description" content="Research on gate-tunable absorption in graphene microcavities, and computer-vision projects that turn a webcam into an input device.">
+<meta property="og:image" content="img/og.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d1a16'/%3E%3Cpath d='M9 23 16 9l7 14' fill='none' stroke='%23e0582a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #111110;
+    --card: #171615;
+    --raised: #22211f;
+    --ink: #ece8e1;
+    --ink-2: #aaa59c;
+    --muted: #878278;
+    --line: rgba(236, 232, 225, 0.08);
+    --line-strong: rgba(236, 232, 225, 0.16);
+    --accent: #f0703f;
+    --accent-ink: #ff8f63;
+    --serif: "Newsreader", Georgia, serif;
+    --sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --wrap: 1160px;
+    --hairline-plate: var(--card);
+    --hairline-hi: var(--accent);
+    --hairline-edge: #a59e92;
+    --hairline-mid: #55514a;
+    --hairline-lo: #34312d;
+    --hairline-stroke: 1.15;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  html { background: var(--bg); }
+  body {
+    position: relative; margin: 0; color: var(--ink);
+    font: 400 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+
+  /* The page sits on an optical table: a breadboard of threaded holes on a 28px pitch.
+     With a mouse, a work light follows the pointer and picks out the holes under it. */
+  .bench {
+    --pitch: 28px;
+    position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+    background-image: radial-gradient(circle, #090908 0 2.2px, rgba(236, 232, 225, 0.12) 2.7px 3.3px, transparent 3.8px);
+    background-size: var(--pitch) var(--pitch);
+    background-position: 14px 14px;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+            mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  }
+  .lamp {
+    position: absolute; left: 0; top: 0; width: 560px; height: 560px; opacity: 0;
+    background-image: radial-gradient(circle, #050505 0 2.2px, rgba(236, 232, 225, 0.3) 2.7px 3.3px, transparent 3.8px);
+    background-size: var(--pitch) var(--pitch);
+    -webkit-mask-image: radial-gradient(closest-side, #000, transparent);
+            mask-image: radial-gradient(closest-side, #000, transparent);
+    transition: opacity 300ms var(--ease);
+    will-change: transform;
+  }
+  .lamp.on { opacity: 1; }
+
+  /* The beam: a laser beside the headline whose ray draws down the page with the scroll,
+     splitting off to each section's label on the way. */
+  .beam { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; overflow: visible; }
+  .beam .guide { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 5; fill: none; }
+  .beam .ray { stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; }
+  .beam .part { fill: var(--card); stroke: #6d675e; stroke-width: 1.2; transition: stroke 300ms var(--ease); }
+  .beam .part.lit { stroke: var(--accent); }
+  .beam .tip { fill: var(--accent-ink); }
+  .head .label.lit { color: var(--accent-ink); }
+  @media (hover: none), (prefers-reduced-motion: reduce) { .lamp { display: none; } }
+  a { color: inherit; text-decoration-color: var(--line-strong); text-underline-offset: 3px; text-decoration-thickness: 1px; transition: color 150ms var(--ease), text-decoration-color 150ms var(--ease); }
+  a:hover { color: var(--accent-ink); text-decoration-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 32px; }
+  .mono { font-family: var(--mono); font-size: 13px; line-height: 20px; letter-spacing: 0; }
+  .muted { color: var(--muted); }
+  .skip { position: absolute; left: -9999px; }
+  .skip:focus { left: 16px; top: 12px; z-index: 10; background: var(--card); padding: 8px 12px; border-radius: 8px; }
+
+  /* Header */
+  header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.2) blur(8px); border-bottom: 1px solid transparent; transition: border-color 200ms var(--ease); }
+  header.top.scrolled { border-bottom-color: var(--line); }
+  .top .wrap { height: 64px; display: flex; align-items: center; gap: 32px; }
+  .brand { font-weight: 500; font-size: 16px; text-decoration: none; margin-right: auto; }
+  .top nav { display: flex; gap: 24px; font-size: 14px; }
+  .top nav a { text-decoration: none; color: var(--ink-2); }
+  .top nav a:hover, .top nav a[aria-current="true"] { color: var(--ink); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 10px; font: 500 15px/1 var(--sans); text-decoration: none; transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease); }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--ink); color: var(--bg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+  .btn-primary:hover { background: #d8d3ca; color: var(--bg); }
+  .btn-quiet { border: 1px solid var(--line-strong); color: var(--ink); }
+  .btn-quiet:hover { background: var(--raised); color: var(--ink); }
+  .btn-sm { height: 34px; padding: 0 14px; font-size: 14px; border-radius: 8px; }
+  .btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Hero */
+  .hero { min-height: calc(100svh - 64px); display: grid; align-items: center; padding: 48px 0 64px; }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; }
+  .where { margin: 0 0 24px; color: var(--muted); }
+  h1 { font: 400 clamp(44px, 6.4vw, 80px)/1.02 var(--serif); letter-spacing: -0.025em; margin: 0 0 24px; }
+  .lede { font-size: 19px; line-height: 30px; color: var(--ink-2); max-width: 34rem; margin: 0 0 32px; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  .plate { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+  .plate .tag { position: absolute; top: 16px; z-index: 1; pointer-events: none; }
+  .plate .tag.l { left: 20px; color: var(--muted); }
+  .plate .tag.r { right: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #stage { border-radius: 16px; cursor: crosshair; }
+  .plate figcaption { display: flex; justify-content: space-between; gap: 16px; padding: 0 20px 16px; color: var(--muted); }
+
+  /* Sections */
+  section.block { padding: 96px 0; border-top: 1px solid var(--line); }
+  .head { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; margin-bottom: 48px; }
+  .head .label { color: var(--muted); padding-top: 10px; transition: color 300ms var(--ease); }
+  h2 { font: 400 clamp(30px, 3.4vw, 42px)/1.15 var(--serif); letter-spacing: -0.015em; margin: 0; max-width: 24ch; }
+  h3 { font: 500 20px/1.35 var(--sans); margin: 0; }
+  .body { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; }
+  .prose { max-width: 40rem; }
+  .prose p { margin: 0 0 16px; color: var(--ink-2); }
+  .prose p.first { color: var(--ink); font-size: 18px; line-height: 29px; }
+
+  /* Research */
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 40px 0; border-top: 1px solid var(--line); }
+  .fact { padding: 20px 20px 0 0; }
+  .fact + .fact { padding-left: 20px; border-left: 1px solid var(--line); }
+  .fact b { display: block; font: 400 32px/1.1 var(--serif); font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+  .fact b.lead { color: var(--accent-ink); }
+  .fact span { font-size: 14px; line-height: 20px; color: var(--ink-2); display: block; }
+  .chart { margin: 0; }
+  .chart .plate { padding: 20px 20px 12px; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart .grid line { stroke: var(--line); }
+  .chart .axis text { font: 400 11px var(--mono); fill: var(--muted); }
+  .chart .a { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+  .chart .r { fill: none; stroke: var(--ink-2); stroke-width: 1.25; stroke-dasharray: 4 3; }
+  .chart .peak circle { fill: var(--card); stroke: var(--accent); stroke-width: 2; }
+  .chart .peak text { font: 500 12px var(--mono); fill: var(--ink); }
+  .chart .peak line { stroke: var(--line-strong); }
+  .legend { display: flex; gap: 20px; margin: 0 0 12px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend i { width: 18px; height: 0; border-top: 2px solid var(--accent); }
+  .legend i.r { border-top: 1.25px dashed var(--ink-2); }
+  .chart figcaption { margin-top: 12px; color: var(--muted); }
+  details.more { margin-top: 32px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  details.more summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; height: 56px; font-weight: 500; }
+  details.more summary::-webkit-details-marker { display: none; }
+  details.more summary svg { width: 18px; height: 18px; stroke: var(--muted); fill: none; stroke-width: 1.5; transition: transform 200ms var(--ease); }
+  details.more[open] summary svg { transform: rotate(45deg); }
+  details.more .prose { padding: 8px 0 24px; }
+  .prose ul { margin: 0 0 16px; padding-left: 20px; color: var(--ink-2); }
+  .prose li { margin-bottom: 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 32px; font-size: 15px; }
+  .links a { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; text-decoration: none; }
+  .links a svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .links .soon { color: var(--muted); }
+
+  /* Projects */
+  .projects { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .project { display: grid; grid-template-columns: 200px minmax(0, 1fr) 280px; gap: 32px; padding: 40px 0; border-bottom: 1px solid var(--line); }
+  .project .when { color: var(--muted); }
+  .project .when b { display: block; font-weight: 500; color: var(--ink); }
+  .project h3 { margin-bottom: 4px; }
+  .project .sub { color: var(--ink-2); margin: 0 0 16px; }
+  .project p.desc { margin: 0; color: var(--ink-2); max-width: 36rem; }
+  .project .stack { margin: 16px 0 0; color: var(--muted); }
+  .project .links { margin-top: 16px; }
+  .project .shot { margin: 0; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--raised); border: 1px solid var(--line); }
+  .project .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .project .shot[hidden] + .spacer { display: block; }
+
+  /* About */
+  .prose .contact { list-style: none; margin: 32px 0 0; padding: 0; border-top: 1px solid var(--line); max-width: 40rem; }
+  .contact li { display: grid; grid-template-columns: 120px 1fr; align-items: center; height: 52px; border-bottom: 1px solid var(--line); }
+  .contact a { font-weight: 500; text-decoration: none; }
+
+  .scene { margin: 0 0 64px; border-radius: 16px; overflow: hidden; aspect-ratio: 21 / 9; background: var(--raised); }
+  .scene img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  footer { padding: 40px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  /* One entrance, on load */
+  .rise { animation: rise 500ms var(--ease) both; }
+  .rise.d1 { animation-delay: 60ms; } .rise.d2 { animation-delay: 120ms; } .rise.d3 { animation-delay: 180ms; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
+
+  @media (max-width: 960px) {
+    .hero .wrap { grid-template-columns: 1fr; gap: 40px; }
+    .hero { min-height: 0; padding-top: 48px; }
+    .head, .body { grid-template-columns: 1fr; gap: 12px; }
+    .head .label { padding-top: 0; }
+    .project { grid-template-columns: 1fr; gap: 16px; }
+    .project .shot { max-width: 420px; }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fact:nth-child(3) { padding-left: 0; border-left: 0; }
+    section.block { padding: 72px 0; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 0 20px; }
+    .top nav { gap: 16px; }
+    .top .btn-sm { display: none; }
+    .lede { font-size: 17px; line-height: 27px; }
+    .fact b { font-size: 28px; }
+    .plate figcaption { flex-direction: column; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="bench" aria-hidden="true"><div class="lamp"></div></div>
+<svg class="beam" aria-hidden="true"></svg>
+<a class="skip" href="#research">Skip to research</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">David Schell</a>
+    <nav aria-label="Sections">
+      <a href="#research">Research</a>
+      <a href="#projects">Projects</a>
+      <a href="#about">About</a>
+    </nav>
+    <a class="btn btn-quiet btn-sm" href="mailto:dms249@njit.edu">Email</a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <p class="where mono rise">Computational mathematics and applied physics · NJIT</p>
+        <h1 class="rise d1">Building with light</h1>
+        <p class="lede rise d2">I design photonic devices in simulation, like a graphene absorber that a gate voltage switches on and off, and build computer-vision tools that turn a webcam into an input device.</p>
+        <div class="actions rise d3">
+          <a class="btn btn-primary" href="#research">Read the research</a>
+          <a class="btn btn-quiet" href="#projects">See projects</a>
+        </div>
+      </div>
+      <figure class="plate rise d2" style="margin:0">
+        <span class="tag l mono">Fig. 1 · a photonic processor</span>
+        <span class="tag r mono" id="read" aria-live="polite">rest</span>
+        <div id="stage" tabindex="0"></div>
+        <figcaption class="mono">
+          <span>Point at or tap a coupler to re-route the light</span>
+          <span>15 couplers</span>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="block" id="research" aria-labelledby="research-title">
+    <div class="wrap">
+      <figure class="scene" hidden><img src="img/bench.jpg" alt="An optics bench in a dark lab, a single red-orange beam crossing it" onload="this.parentElement.hidden=false" onerror="this.parentElement.remove()"></figure>
+      <div class="head">
+        <p class="label mono">Research</p>
+        <div>
+          <h2 id="research-title">Gate-tunable critical coupling and absorption switching in an all-dielectric graphene–Bragg microcavity</h2>
+          <p class="mono muted" style="margin:16px 0 0">Sole author · In peer review at JOSA B (Optica) · 2026</p>
+        </div>
+      </div>
+      <div class="body">
+        <div></div>
+        <div>
+          <div class="prose">
+            <p class="first">Graphene on its own absorbs about 2.3% of light. I showed numerically that placing it inside an asymmetric mirror cavity and applying a voltage sweeps it from absorbing almost all of the light to sending most of it back, in an all-dielectric design with no metal parts.</p>
+            <p>I wrote the whole physics simulator from scratch in JavaScript, a transfer-matrix solver with a full graphene conductivity model, and checked every result two independent ways that agree to 13 decimal places.</p>
+          </div>
+
+          <div class="facts">
+            <div class="fact"><b class="lead">0.9987</b><span>Peak absorption, at 62.3 V</span></div>
+            <div class="fact"><b>57 dB</b><span>Reflection extinction across the gate swing</span></div>
+            <div class="fact"><b>10⁻¹³</b><span>Agreement between two independent absorption calculations</span></div>
+            <div class="fact"><b>0</b><span>Free parameters in the coupled-mode prediction</span></div>
+          </div>
+
+          <figure class="chart">
+            <div class="plate">
+              <div class="legend mono"><span><i></i>Absorption</span><span><i class="r"></i>Reflection</span></div>
+              /*CHART*/
+            </div>
+            <figcaption class="mono">Fig. 2 · Absorption and reflection against gate voltage at λ = 3001.7 nm, from the paper's transfer-matrix sweep</figcaption>
+          </figure>
+
+          <details class="more">
+            <summary>Technical detail <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <div class="prose">
+              <p>The device is a gate-tunable critical-coupling absorber: a monolayer of graphene at the field antinode of a half-wave defect inside an asymmetric TiO₂/SiO₂ distributed Bragg cavity, with a second graphene sheet at the neighbouring node acting as the gate electrode.</p>
+              <p>I implemented a full transfer-matrix method solver from scratch: Fresnel and graphene-specific interface matrices, propagation matrices and s/p polarization, with graphene treated as a zero-thickness conductive sheet (tangential E continuous, tangential H discontinuous by the surface current).</p>
+              <p>Graphene's optical response uses the full Kubo conductivity, intraband Drude plus interband terms by numerical integration with adaptive Simpson quadrature around the thermal and resonance breakpoints. A paired-sheet gate-capacitor model turns applied voltage into Fermi level through carrier density, quantum capacitance and a charged-impurity scattering rate.</p>
+              <p>Sweeping the gate tunes the graphene's absorptive decay rate through the cavity's fixed external decay rate (γₑ = δ, the critical-coupling condition), switching absorption from 0.976 up to 0.999 and back down to 0.286 with the resonance tracked.</p>
+              <p>I extracted the coupled-mode parameters independently, γₑ from the lossless cavity's linewidth and δ by subtraction with graphene inserted, so the theory predicts the absorption with zero free parameters instead of fitting it circularly.</p>
+              <p>Every result is cross-validated two structurally independent ways: R + T + A = 1 energy bookkeeping, and a field-based calculation that recovers the tangential E-field at the sheet directly from the transfer matrix and computes dissipated power with Poynting's theorem, without going through R or T. The two agree within 10⁻¹³ for absorption from 0.23% to 99.8%.</p>
+              <p>Before trusting any cavity result, I ran a validation ladder:</p>
+              <ul>
+                <li>Fresnel-limit reduction</li>
+                <li>Freestanding-sheet universal absorption, πα</li>
+                <li>Closed-form limits of the Kubo conductivity</li>
+                <li>Effective-medium cross-check</li>
+                <li>Pauli-blocking asymptotics</li>
+                <li>Energy-conservation positivity</li>
+              </ul>
+            </div>
+          </details>
+
+          <div class="links">
+            <a href="https://github.com/DMSchell/Gate-Tuneable-Critical-Coupling-Research">Simulation code and data <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+            <span class="soon">Preprint coming soon</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="projects" aria-labelledby="projects-title">
+    <div class="wrap">
+      <div class="head">
+        <p class="label mono">Projects</p>
+        <h2 id="projects-title">Hackathon builds, two of them first place</h2>
+      </div>
+      <ol class="projects">
+        <li class="project">
+          <p class="when mono"><b>HackFRee 2025</b>1st place</p>
+          <div>
+            <h3>IControl</h3>
+            <p class="sub">Point and click with your eyes</p>
+            <p class="desc">A webcam tracks where you're looking and moves the cursor there; a deliberate blink clicks. Built as a hands-free way to use a computer, with a calibration step that maps eye landmarks to screen coordinates in as little as a second.</p>
+            <p class="stack mono">Python · OpenCV · MediaPipe · dlib</p>
+            <div class="links">
+              <a href="https://github.com/DMSchell/IControl">Code</a>
+              <a href="https://devpost.com/software/icontrol-ntuih9">Devpost</a>
+              <a href="https://youtube.com/shorts/GiiaCDQPjGc">Demo video</a>
+            </div>
+          </div>
+          <figure class="shot" hidden><img src="img/icontrol.jpg" alt="IControl tracking a user's gaze" loading="lazy" onload="this.parentElement.hidden=false" onerror="this.parentElement.remove()"></figure>
+        </li>
+        <li class="project">
+          <p class="when mono"><b>HackFRee 2026</b>1st place</p>
+          <div>
+            <h3>Signify</h3>
+            <p class="sub">Sign language interpreter from live video</p>
+            <p class="desc">Reads sign language from a camera feed and translates it into text in real time. Hand landmarks and motion are extracted frame by frame and segmented into clips automatically, then a sequence model you can train in the same session classifies each motion.</p>
+            <p class="stack mono">Python · MediaPipe · TensorFlow · OpenCV · scikit-learn</p>
+            <div class="links">
+              <a href="https://github.com/DMSchell/Signify">Code</a>
+              <a href="https://devpost.com/software/signify-wbjdh1">Devpost</a>
+              <a href="https://www.youtube.com/watch?v=2Rtf8MZTWJw">Demo video</a>
+            </div>
+          </div>
+          <figure class="shot" hidden><img src="img/signify.jpg" alt="Signify reading a hand sign from a webcam" loading="lazy" onload="this.parentElement.hidden=false" onerror="this.parentElement.remove()"></figure>
+        </li>
+        <li class="project">
+          <p class="when mono"><b>HackPrinceton</b>Fall 2026</p>
+          <div>
+            <h3>Foreground</h3>
+            <p class="sub">Walk a storefront before you sign the lease</p>
+            <p class="desc">Upload a walkthrough video of a commercial space and explore it as a navigable 3D model. An assistant lays out your business inside it with real equipment and fixtures, and every change updates a build-out cost estimate, with unknowns flagged as questions for the landlord.</p>
+            <p class="stack mono">Next.js · TypeScript · Three.js · Python · LangChain · Gemini</p>
+            <div class="links">
+              <a href="https://github.com/sebastbernal2-ship-it/hackprinceton26/tree/main">Code</a>
+              <a href="https://devpost.com/software/foreground">Devpost</a>
+            </div>
+          </div>
+          <figure class="shot" hidden><img src="img/foreground.jpg" alt="Foreground's 3D model of a storefront" loading="lazy" onload="this.parentElement.hidden=false" onerror="this.parentElement.remove()"></figure>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block" id="about" aria-labelledby="about-title">
+    <div class="wrap">
+      <div class="head">
+        <p class="label mono">About</p>
+        <h2 id="about-title">Optics, and computing without electrons</h2>
+      </div>
+      <div class="body">
+        <div></div>
+        <div class="prose">
+          <p class="first">I'm a computational mathematics and applied physics student in NJIT's Albert Dorman Honors College. I'm most interested in photonic and quantum computer architectures.</p>
+          <p>I work in research labs now. Before that I worked as a software engineer and AI strategist, building full-stack and computer-vision applications and teaching AI fundamentals to student and professional teams.</p>
+          <ul class="contact">
+            <li><span class="mono muted">Email</span><a href="mailto:dms249@njit.edu">dms249@njit.edu</a></li>
+            <li><span class="mono muted">GitHub</span><a href="https://github.com/DMSchell">github.com/DMSchell</a></li>
+            <li><span class="mono muted">LinkedIn</span><a href="https://www.linkedin.com/in/david-schell">linkedin.com/in/david-schell</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 David Schell</span>
+    <span>Fig. 1 drawn with <a href="https://lucasmarkes.com/lab/hairline">Hairline</a></span>
+  </div>
+</footer>
+
+<script>
+  // The header gets its hairline once the page scrolls.
+  const bar = document.querySelector("header.top");
+  const onScroll = () => bar.classList.toggle("scrolled", scrollY > 8);
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+
+  // The work light: moved with a transform (no layout), its hole pattern shifted to stay on the table's grid.
+  const lamp = document.querySelector(".lamp"), R = 280, PITCH = 28;
+  if (matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) {
+    let x = 0, y = 0, queued = false;
+    const paint = () => {
+      queued = false;
+      const left = x - R, top = y - R;
+      lamp.style.transform = `translate(${left}px, ${top}px)`;
+      lamp.style.backgroundPosition = `${14 - (left % PITCH)}px ${14 - (top % PITCH)}px`;
+    };
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      x = e.pageX; y = e.pageY;
+      lamp.classList.add("on");
+      if (!queued) { queued = true; requestAnimationFrame(paint); }
+    }, { passive: true });
+    document.documentElement.addEventListener("pointerleave", () => lamp.classList.remove("on"));
+  }
+
+  // The beam. Laid out from the page (on load and whenever its size changes), then each scroll
+  // only moves the ray's end, the branches' ends and a few classes.
+  const beam = document.querySelector(".beam"), NS = "http://www.w3.org/2000/svg";
+  const add = (tag, attrs, cls) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (cls) e.setAttribute("class", cls);
+    beam.appendChild(e);
+    return e;
+  };
+  const pageRect = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { l: r.left + scrollX, t: r.top + scrollY, b: r.bottom + scrollY, h: r.height }; };
+  let B = null;
+
+  function layout() {
+    const doc = document.documentElement, H = doc.scrollHeight;
+    beam.replaceChildren();
+    beam.setAttribute("width", doc.clientWidth);
+    beam.setAttribute("height", H);
+    // In the left margin, on a column of holes; at the very edge when there is no margin.
+    const inner = pageRect(".hero .wrap > div").l;
+    const x = inner > 120 ? Math.round(inner / 2 / PITCH) * PITCH : 8;
+    const h1 = pageRect(".hero h1"), y0 = Math.round(h1.t / PITCH) * PITCH + PITCH;
+    const end = pageRect(".contact").b;
+    add("line", { x1: x, y1: y0, x2: x, y2: end }, "guide");
+    const stops = [...document.querySelectorAll(".head .label")].map((label) => {
+      // Level with the middle of the label's line of text.
+      const r = label.getBoundingClientRect(), y = Math.round(r.top + scrollY + parseFloat(getComputedStyle(label).paddingTop) + 10);
+      const x1 = r.left + scrollX - 12, room = x1 - x > 24;
+      if (room) add("line", { x1: x, y1: y, x2: x1, y2: y }, "guide");
+      return { y, x1, room, label, ray: room ? add("line", { x1: x, y1: y, x2: x, y2: y }, "ray") : null };
+    });
+    const ray = add("line", { x1: x, y1: y0, x2: x, y2: y0 }, "ray");
+    // Splitters at 45°, the laser above the start, a detector at the end.
+    for (const s of stops) s.part = add("rect", { x: x - 5, y: s.y - 5, width: 10, height: 10, rx: 1.5, transform: `rotate(45 ${x} ${s.y})` }, "part");
+    add("rect", { x: x - 8, y: y0 - 46, width: 16, height: 42, rx: 4 }, "part lit");
+    add("rect", { x: x - 3, y: y0 - 6, width: 6, height: 4, rx: 1 }, "part");
+    const det = add("rect", { x: x - 9, y: end, width: 18, height: 10, rx: 3 }, "part");
+    const tip = add("circle", { cx: x, cy: y0, r: 2.5 }, "tip");
+    B = { x, y0, end, stops, ray, det, tip };
+    update();
+  }
+
+  function update() {
+    if (!B) return;
+    const vh = innerHeight, max = Math.max(1, document.documentElement.scrollHeight - vh), p = Math.min(1, scrollY / max);
+    const head = Math.max(B.y0 + PITCH, Math.min(B.end, scrollY + vh * (0.55 + 0.45 * p)));
+    B.ray.setAttribute("y2", head);
+    B.tip.setAttribute("cy", head);
+    for (const s of B.stops) {
+      const reach = Math.max(0, Math.min(1, (head - s.y) / 160));
+      if (s.ray) s.ray.setAttribute("x2", B.x + (s.x1 - B.x) * reach);
+      s.part.classList.toggle("lit", head >= s.y);
+      s.label.classList.toggle("lit", reach >= 1);
+    }
+    B.det.classList.toggle("lit", head >= B.end);
+  }
+
+  let queued = false;
+  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); } }, { passive: true });
+  let relayout = 0;
+  new ResizeObserver(() => { cancelAnimationFrame(relayout); relayout = requestAnimationFrame(layout); }).observe(document.body);
+  addEventListener("resize", update);
+  document.fonts.ready.then(layout);
+</script>
+<script id="hl-kernel">/*KERNEL*/</script>
+<script>
+  // Host for the Hairline figure: the stage, its svg and the read-out, as the package's bench gives them.
+  window.hairline = (figure) => {
+    const stage = document.getElementById("stage"), out = document.getElementById("read");
+    HL.inject(document);
+    stage.setAttribute("data-hairline", figure.name);
+    stage.setAttribute("role", "img");
+    stage.setAttribute("aria-label", figure.means);
+    const svg = HL.mk("svg", { viewBox: "0 0 400 320", "aria-hidden": "true" }, stage);
+    const read = {
+      get textContent() { return out.textContent; },
+      set textContent(v) { out.textContent = v == null ? "" : String(v); },
+    };
+    figure.mount({ stage, svg, read }, 6);
+    // Keyboard focus plays the figure's tour, so the answer shows without a pointer.
+    let tour = null;
+    stage.addEventListener("focus", () => { tour = HL.tour(stage, figure.tour, () => {}); });
+    stage.addEventListener("blur", () => { if (tour) tour.stop(); tour = null; });
+  };
+</script>
+<script type="module" id="hl-figure">/*FIGURE*/</script>
+</body>
+</html>
